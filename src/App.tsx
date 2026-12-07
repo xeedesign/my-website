@@ -50,8 +50,8 @@ const VALID_ROUTES = new Set<PageRoute>([
   "contact-us",
 ]);
 
-function parseHashToRoute(hash: string): PageRoute {
-  const cleaned = hash.replace(/^#\/?/, "").replace(/\/$/, "").trim();
+function parsePathToRoute(pathname: string): PageRoute {
+  const cleaned = pathname.replace(/^\/+/, "").replace(/\/+$/, "").trim();
   if (!cleaned) return "home";
   if (VALID_ROUTES.has(cleaned as PageRoute)) {
     return cleaned as PageRoute;
@@ -59,22 +59,33 @@ function parseHashToRoute(hash: string): PageRoute {
   return "home";
 }
 
+// Old links like abbess.in/#/contact-us are moved to abbess.in/contact-us
+function redirectOldHashUrl() {
+  if (typeof window === "undefined") return;
+  const { hash } = window.location;
+  if (hash.startsWith("#/")) {
+    const route = hash.replace(/^#\/?/, "").replace(/\/$/, "");
+    window.history.replaceState(null, "", route ? `/${route}` : "/");
+  }
+}
+redirectOldHashUrl();
+
 export function App() {
   const [currentRoute, setCurrentRoute] = useState<PageRoute>(() =>
-    typeof window !== "undefined" ? parseHashToRoute(window.location.hash) : "home"
+    typeof window !== "undefined" ? parsePathToRoute(window.location.pathname) : "home"
   );
   const [contactSubjectPrefill, setContactSubjectPrefill] = useState<string>("");
   const [lightboxImages, setLightboxImages] = useState<AssetSource[]>([]);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   useEffect(() => {
-    const onHashChange = () => {
-      const next = parseHashToRoute(window.location.hash);
-      setCurrentRoute(next);
+        // Back / Forward browser buttons
+    const onPopState = () => {
+      setCurrentRoute(parsePathToRoute(window.location.pathname));
       window.scrollTo({ top: 0, behavior: "smooth" });
     };
-    window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
   useEffect(() => {
@@ -95,12 +106,11 @@ export function App() {
         setContactSubjectPrefill("");
       }
 
-      const targetHash = route === "home" ? "#/" : `#/${route}`;
-      if (window.location.hash !== targetHash) {
-        window.location.hash = targetHash;
-      } else {
-        setCurrentRoute(route);
+            const targetPath = route === "home" ? "/" : `/${route}`;
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState(null, "", targetPath);
       }
+      setCurrentRoute(route);
       window.scrollTo({ top: 0, behavior: "smooth" });
     },
     []
