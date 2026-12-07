@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
+import emailjs from "@emailjs/browser";
 import {
   ArrowRight,
   Briefcase,
@@ -448,6 +449,8 @@ export const ContactUsPage: React.FC<ContactUsPageProps> = ({
     message: "",
   });
   const [submitted, setSubmitted] = useState(false);
+    const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState(false);
 
   useEffect(() => {
     if (initialSubject) {
@@ -455,16 +458,33 @@ export const ContactUsPage: React.FC<ContactUsPageProps> = ({
     }
   }, [initialSubject]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitted(true);
+    setSending(true);
+    setSendError(false);
+    try {
+      await emailjs.send(
+        import.meta.env.VITE_EMAILJS_SERVICE_ID,
+        import.meta.env.VITE_EMAILJS_TEMPLATE_ID,
+        {
+          name: formState.name,
+          phone: formState.phone,
+          email: formState.email,
+          subject: formState.subject || "Inquiry from ABBESS Healthcare Website",
+          message: formState.message,
+          page: window.location.href,
+        },
+        { publicKey: import.meta.env.VITE_EMAILJS_PUBLIC_KEY }
+      );
+      setSubmitted(true);
+    } catch {
+      setSendError(true);
+    } finally {
+      setSending(false);
+    }
   };
 
-  const mailtoHref = `mailto:${CONTACT_CONTENT.email}?subject=${encodeURIComponent(
-    formState.subject || "Inquiry from ABBESS Healthcare Website"
-  )}&body=${encodeURIComponent(
-    `Name: ${formState.name}\nPhone: ${formState.phone}\nEmail: ${formState.email}\n\nMessage:\n${formState.message}`
-  )}`;
+ 
 
   return (
     <div className="bg-white">
@@ -618,18 +638,10 @@ export const ContactUsPage: React.FC<ContactUsPageProps> = ({
                         <strong>
                           {formState.subject || "ABBESS Healthcare Services"}
                         </strong>{" "}
-                        has been prepared. You can also send it directly via
-                        your email client to{" "}
-                        <strong>{CONTACT_CONTENT.email}</strong>.
+                                                has been sent to our team. We'll get back to you shortly.
                       </p>
                       <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-                        <a
-                          href={mailtoHref}
-                          className="inline-flex items-center gap-2 rounded-full bg-[#3393F0] px-6 py-3 text-sm font-semibold text-white shadow-md transition hover:bg-[#17224D]"
-                        >
-                          <Mail className="h-4 w-4" />
-                          <span>Dispatch Email to {CONTACT_CONTENT.email}</span>
-                        </a>
+                       
                         <button
                           type="button"
                           onClick={() => {
@@ -752,10 +764,11 @@ export const ContactUsPage: React.FC<ContactUsPageProps> = ({
                       <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
                         <button
                           type="submit"
+                                                    disabled={sending}
                           className="inline-flex items-center gap-2.5 rounded-[30px] bg-[#3393F0] px-9 py-4 text-sm font-semibold text-white shadow-lg shadow-[#3393F0]/30 transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#17224D]"
                         >
                           <Send className="h-4 w-4" />
-                          <span>Submit</span>
+                          <span>{sending ? "Sending…" : "Submit"}</span>
                         </button>
 
                         <a
@@ -765,6 +778,12 @@ export const ContactUsPage: React.FC<ContactUsPageProps> = ({
                           Or email directly: {CONTACT_CONTENT.email}
                         </a>
                       </div>
+                      
+                      {sendError && (
+                        <p className="text-sm font-medium text-red-600">
+                          Sorry, your message couldn't be sent. Please try again or email {CONTACT_CONTENT.email}.
+                        </p>
+                      )}
                     </form>
                   )}
                 </div>
